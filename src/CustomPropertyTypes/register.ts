@@ -62,7 +62,14 @@ export const registerCustomPropertyTypeWidgets = (plugin: BetterProperties) => {
 	getCustomPropertyTypesArr().forEach((customPropertyType) => {
 		// @ts-expect-error TODO obsidian-typings issue I think
 		const render: PropertyWidget["render"] = (el, value, ctx) => {
-			return customPropertyType.renderWidget({ plugin, el, value, ctx });
+			const widget = customPropertyType.renderWidget({ plugin, el, value, ctx });
+			// Obsidian 1.16.2 calls finishPopoverEdit() on every rendered property
+			// widget when a note is unloaded (MetadataEditor.finishPendingEdits).
+			// Custom widgets must provide it or the unload throws and navigation breaks.
+			if (widget && typeof (widget as { finishPopoverEdit?: unknown }).finishPopoverEdit !== "function") {
+				(widget as { finishPopoverEdit?: () => void }).finishPopoverEdit = () => {};
+			}
+			return widget;
 		};
 		const type = customPropertyTypePrefix + customPropertyType.type;
 		const { icon, name, validate, reservedKeys } = customPropertyType;
